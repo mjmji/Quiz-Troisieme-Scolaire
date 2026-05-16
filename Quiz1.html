@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Quiz Physique-Chimie - 1ère Année</title>
+    <style>
+        :root {
+            --primary-color: #003366;
+            --secondary-color: #0056b3;
+            --success-color: #198754;
+            --danger-color: #dc3545;
+            --bg-color: #f4f6f9;
+            --question-bg: #e3f2fd;
+            --question-text: #003366;
+            --timer-color: #ff9800;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: #333;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        h1, h2 {
+            text-align: center;
+            color: var(--primary-color);
+        }
+        .intro-text {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        
+        .question-card {
+            background-color: var(--question-bg);
+            border-left: 5px solid var(--secondary-color);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+        }
+        .question-text {
+            font-size: 1.4em;
+            font-weight: bold;
+            color: var(--question-text);
+            margin: 0;
+        }
+
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .option-btn {
+            padding: 16px;
+            font-size: 1.1em;
+            font-weight: 600;
+            background-color: #fff;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+            color: #333;
+        }
+        .option-btn:hover:not(:disabled) {
+            background-color: #f8f9fa;
+            border-color: var(--secondary-color);
+        }
+        .option-btn.selected {
+            background-color: #cce5ff;
+            border-color: var(--secondary-color);
+            color: var(--primary-color);
+        }
+        .option-btn.correct {
+            background-color: #d1e7dd;
+            color: var(--success-color);
+            border-color: var(--success-color);
+        }
+        .option-btn.incorrect {
+            background-color: #f8d7da;
+            color: var(--danger-color);
+            border-color: var(--danger-color);
+        }
+        
+        .timer-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-size: 1.2em;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+        .timer-bar-bg {
+            flex-grow: 1;
+            height: 10px;
+            background-color: #ddd;
+            border-radius: 5px;
+            margin: 0 15px;
+            overflow: hidden;
+        }
+        .timer-bar-fill {
+            height: 100%;
+            background-color: var(--timer-color);
+            width: 100%;
+            transition: width 1s linear, background-color 0.5s;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            margin-top: 30px;
+        }
+        button.action-btn {
+            padding: 15px 30px;
+            font-size: 1.2em;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            color: white;
+            transition: opacity 0.2s;
+        }
+        button.action-btn:active {
+            opacity: 0.8;
+        }
+        .btn-start { background-color: var(--success-color); }
+        .btn-submit { background-color: var(--primary-color); width: 100%; }
+        .btn-next { background-color: #333; width: 100%; display: none; }
+        
+        #result-container {
+            display: none;
+            text-align: center;
+        }
+        .score {
+            font-size: 4em;
+            font-weight: bold;
+            color: var(--primary-color);
+            margin: 20px 0;
+        }
+        #quiz-screen { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="start-screen">
+        <h1>Évaluation : Physique-Chimie</h1>
+        <p class="intro-text">Base de données de 200 questions. Tirage de 20 questions aléatoires.<br><br>
+        ⏱️ <strong>30 secondes</strong> pour répondre.<br>
+        ⏱️ <strong>10 secondes</strong> pour lire la correction.</p>
+        <div class="controls">
+            <button class="action-btn btn-start" onclick="startQuiz()">Démarrer le Quiz</button>
+        </div>
+    </div>
+
+    <div id="quiz-screen">
+        <div class="timer-container">
+            <span id="q-counter">Q 1/20</span>
+            <div class="timer-bar-bg"><div class="timer-bar-fill" id="timer-bar"></div></div>
+            <span id="time-text">30s</span>
+        </div>
+        
+        <div class="question-card">
+            <div class="question-text" id="question-text"></div>
+        </div>
+        
+        <div class="options" id="options-container"></div>
+
+        <div class="controls">
+            <button class="action-btn btn-submit" id="btn-valider" onclick="checkAnswer()">Valider la réponse</button>
+            <button class="action-btn btn-next" id="btn-suivant" onclick="forceNextQuestion()">Passer maintenant (<span id="next-timer">10</span>s)</button>
+        </div>
+    </div>
+
+    <div id="result-container">
+        <h2>Quiz Terminé !</h2>
+        <div class="score" id="final-score"></div>
+        <p id="score-message" style="font-size:1.2em; font-weight:bold;"></p>
+        <div class="controls">
+            <button class="action-btn btn-start" onclick="restartQuiz()">Recommencer (Nouvelles questions)</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // BASE DE DONNÉES COMPRIMÉE (200 questions)
+    const rawData = [
+        /* OPTIQUE (50 questions) */
+        ["Dans un milieu transparent et homogène, la lumière se propage :", "En ligne droite", "En courbe", "En zigzag", "Aléatoirement"],
+        ["L'image donnée par une chambre noire est :", "Renversée", "Droite", "Agrandie", "Floue"],
+        ["Plus l'objet est proche de l'orifice (sténopé), plus l'image est :", "Grande", "Petite", "Nette", "Déformée"],
+        ["Plus la profondeur de la chambre noire est grande, plus l'image est :", "Grande", "Petite", "Lumineuse", "Droite"],
+        ["L'orifice d'une chambre noire s'appelle :", "Le sténopé", "La focale", "L'objectif", "L'écran"],
+        ["Si on agrandit le sténopé, l'image devient :", "Plus lumineuse mais plus floue", "Plus nette", "Plus petite", "Plus grande"],
+        ["La propagation rectiligne de la lumière explique la formation :", "Des ombres", "Des arcs-en-ciel", "De la foudre", "Des mirages"],
+        ["La partie non éclairée d'un objet opaque est :", "L'ombre propre", "L'ombre portée", "La pénombre", "Le cône d'ombre"],
+        ["L'ombre qui se forme sur l'écran derrière l'objet est :", "L'ombre portée", "L'ombre propre", "Le cône d'ombre", "La silhouette"],
+        ["L'espace sombre entre l'objet et l'écran est appelé :", "Le cône d'ombre", "L'ombre propre", "L'ombre portée", "La zone aveugle"],
+        ["Pour obtenir une pénombre, il faut une source de lumière :", "Étendue", "Ponctuelle", "Colorée", "Faible"],
+        ["Une source de lumière ponctuelle produit :", "Seulement une ombre nette", "Une pénombre", "Une image droite", "Aucune ombre"],
+        ["Lors d'une éclipse de Soleil, la Lune est placée :", "Entre la Terre et le Soleil", "Derrière la Terre", "À l'opposé du Soleil", "À côté de la Terre"],
+        ["Lors d'une éclipse de Lune, c'est l'ombre de la Terre qui couvre :", "La Lune", "Le Soleil", "Les étoiles", "Les autres planètes"],
+        ["Le Soleil est une source de lumière :", "Primaire", "Secondaire", "Artificielle", "Réfléchie"],
+        ["La Lune est une source de lumière :", "Secondaire", "Primaire", "Incorporelle", "Ponctuelle"],
+        ["Un corps transparent :", "Laisse passer la lumière", "Arrête la lumière", "Diffuse la lumière", "Absorbe la lumière"],
+        ["Un milieu translucide :", "Laisse passer la lumière mais on ne voit pas nettement", "Laisse passer la lumière et on voit nettement", "Arrête totalement la lumière", "Est un miroir"],
+        ["Un faisceau lumineux convergent est formé de rayons qui :", "Se dirigent vers un même point", "S'écartent", "Sont parallèles", "Se croisent sans cesse"],
+        ["Un faisceau lumineux divergent est formé de rayons qui :", "S'écartent à partir d'un point", "Sont parallèles", "Se dirigent vers un point", "Forment un cercle"],
+        ["Un faisceau lumineux cylindrique a des rayons :", "Parallèles entre eux", "Convergeant en un point", "Divergeant d'un point", "Courbés"],
+        ["La vitesse de la lumière dans le vide est d'environ :", "300 000 km/s", "340 m/s", "300 km/s", "150 000 km/s"],
+        ["Le rayon lumineux est représenté par :", "Une droite orientée par une flèche", "Une ligne courbe", "Un segment sans flèche", "Un point en mouvement"],
+        ["Une année-lumière est une unité de :", "Distance", "Temps", "Vitesse", "Luminosité"],
+        ["L'ombre propre est située :", "Sur l'objet lui-même", "Sur l'écran", "Dans l'air", "Sur la source"],
+        ["Si la source s'éloigne de l'objet, l'ombre portée sur l'écran :", "Diminue", "Augmente", "Reste la même", "Disparaît"],
+        ["Si l'objet s'éloigne de l'écran (vers la source), l'ombre portée :", "Augmente", "Diminue", "Reste la même", "Devient nette"],
+        ["Une éclipse solaire ne peut se produire qu'à la phase de :", "Nouvelle lune", "Pleine lune", "Premier quartier", "Dernier quartier"],
+        ["Une éclipse lunaire ne peut se produire qu'à la phase de :", "Pleine lune", "Nouvelle lune", "Premier quartier", "Dernier quartier"],
+        ["Le bois est un milieu :", "Opaque", "Transparent", "Translucide", "Lumineux"],
+        ["L'eau pure est un milieu :", "Transparent", "Opaque", "Translucide", "Sombre"],
+        ["Le papier calque est un milieu :", "Translucide", "Transparent", "Opaque", "Réfléchissant"],
+        ["Une bougie allumée est une source :", "Primaire", "Secondaire", "Froide", "Ponctuelle parfaite"],
+        ["Le principe de propagation rectiligne suppose un milieu :", "Transparent et homogène", "Opaque et hétérogène", "Liquide uniquement", "Gazeux uniquement"],
+        ["Dans une chambre noire, la profondeur est la distance entre :", "Le sténopé et l'écran", "L'objet et le sténopé", "L'objet et l'écran", "Le sol et la boîte"],
+        ["L'image A'B' d'un objet AB à travers un sténopé s'explique par :", "Le croisement des rayons au sténopé", "La réflexion des rayons", "La dispersion", "L'absorption"],
+        ["La relation géométrique de la chambre noire fait intervenir le théorème de :", "Thalès", "Pythagore", "Newton", "Descartes"],
+        ["Soit D distance objet-sténopé, d profondeur, AB taille objet, A'B' taille image. La relation est :", "A'B'/AB = d/D", "A'B'/AB = D/d", "A'B'×AB = D×d", "A'B' = AB+d-D"],
+        ["Un miroir est une source de lumière :", "Secondaire (récepteur-diffuseur)", "Primaire", "Émettrice", "Ponctuelle"],
+        ["L'oeil humain est :", "Un récepteur de lumière", "Une source primaire", "Une source secondaire", "Un émetteur"],
+        ["Pour voir un objet, il faut que la lumière aille :", "De l'objet vers l'oeil", "De l'oeil vers l'objet", "De l'objet vers la source", "Du sténopé vers l'objet"],
+        ["Un faisceau laser est souvent considéré comme :", "Cylindrique", "Divergent", "Convergent", "Isotrope"],
+        ["La lumière du Soleil arrive sur Terre sous forme de faisceau :", "Cylindrique (parallèle)", "Divergent", "Convergent", "Ponctuel"],
+        ["Si on interpose un corps opaque entre une source et un écran, on obtient :", "Une ombre", "Une lumière plus forte", "Un arc-en-ciel", "Une réflexion"],
+        ["Une ombre a toujours :", "La même forme globale que l'objet", "Une forme carrée", "Une couleur rouge", "Une taille plus petite que l'objet"],
+        ["La pénombre est une zone :", "Partiellement éclairée", "Totalement sombre", "Totalement éclairée", "Colorée"],
+        ["Lors d'une éclipse totale de Soleil, un observateur terrestre est dans :", "Le cône d'ombre de la Lune", "La pénombre de la Lune", "L'ombre propre de la Terre", "L'ombre portée du Soleil"],
+        ["Lors d'une éclipse partielle de Soleil, l'observateur est dans :", "La pénombre de la Lune", "Le cône d'ombre de la Lune", "L'ombre propre de la Terre", "La nuit absolue"],
+        ["Le principe de propagation s'applique aussi :", "Aux rayons laser", "Aux ondes sonores", "Aux liquides", "Aux masses"],
+        ["Un objet noir :", "Absorbe toutes les couleurs", "Diffuse toutes les couleurs", "Réfléchit la lumière", "Est transparent"],
+
+        /* HYDROCARBURES - Chaine simple uniquement (50 questions) */
+        ["La formule générale des alcanes à chaîne ouverte est :", "CnH2n+2", "CnH2n", "CnH2n-2", "CnHn"],
+        ["Un hydrocarbure est composé uniquement de :", "Carbone et Hydrogène", "Carbone et Oxygène", "Hydrogène et Azote", "Carbone et Eau"],
+        ["Le nom de l'alcane avec 1 atome de carbone est :", "Méthane", "Éthane", "Propane", "Butane"],
+        ["L'éthane a pour formule brute :", "C2H6", "C2H4", "CH4", "C3H8"],
+        ["Le gaz couramment utilisé dans les bouteilles à usage domestique est le :", "Butane (ou Propane)", "Méthane", "Hexane", "Octane"],
+        ["L'alcane linéaire avec 3 atomes de carbone est le :", "Propane", "Butane", "Pentane", "Éthane"],
+        ["Combien d'atomes d'hydrogène dans le butane (C4) ?", "10", "8", "12", "6"],
+        ["Le pentane a pour formule :", "C5H12", "C5H10", "C4H10", "C6H14"],
+        ["L'hexane possède combien d'atomes de carbone ?", "6", "5", "7", "8"],
+        ["L'heptane a pour formule brute :", "C7H16", "C7H14", "C6H14", "C8H18"],
+        ["L'alcane linéaire à 8 atomes de carbone s'appelle :", "Octane", "Heptane", "Nonane", "Hexane"],
+        ["Une combustion complète d'un alcane produit :", "CO2 et H2O", "CO et H2O", "C et H2", "CO2 et H2"],
+        ["Une combustion incomplète d'un alcane peut produire un gaz toxique :", "Le monoxyde de carbone (CO)", "Le dioxyde de carbone (CO2)", "Le méthane", "L'oxygène"],
+        ["Le carbone formé lors d'une combustion incomplète se présente sous forme de :", "Fumée noire (suie)", "Gaz invisible", "Cristaux blancs", "Liquide noir"],
+        ["Pour qu'une combustion soit complète, il faut un excès de :", "Dioxygène (O2)", "Diazote (N2)", "Dioxyde de carbone", "Carbone"],
+        ["Dans CnH2n+2, si n=5, le nombre d'atomes d'hydrogène est :", "12", "10", "14", "8"],
+        ["Quel est l'état physique de l'hexane à température ambiante ?", "Liquide", "Gazeux", "Solide", "Plasma"],
+        ["L'état physique du méthane à température ambiante est :", "Gazeux", "Liquide", "Solide", "Plasma"],
+        ["Les alcanes de C1 à C4 sont à l'état :", "Gazeux", "Liquide", "Solide", "Aqueux"],
+        ["L'octane (C8) à température ambiante est à l'état :", "Liquide", "Gazeux", "Solide", "Aqueux"],
+        ["La séparation des hydrocarbures du pétrole brut se fait par :", "Distillation fractionnée", "Décantation", "Filtration", "Centrifugation"],
+        ["Les alcanes sont dits saturés car ils ne contiennent que des liaisons :", "Simples", "Doubles", "Triples", "Ioniques"],
+        ["La valence de l'atome de carbone dans les hydrocarbures est de :", "4", "2", "3", "1"],
+        ["La valence de l'atome d'hydrogène est de :", "1", "2", "3", "4"],
+        ["Le gaz de ville (gaz naturel) est principalement constitué de :", "Méthane", "Butane", "Octane", "Propane"],
+        ["L'équation de combustion du méthane CH4 + 2O2 donne :", "CO2 + 2H2O", "CO + 2H2O", "C + 2H2O", "CO2 + H2"],
+        ["La réaction d'un hydrocarbure avec l'oxygène dégage de la chaleur, elle est :", "Exothermique", "Endothermique", "Athermique", "Isotherme"],
+        ["Le test de reconnaissance de l'eau (H2O) formée lors de la combustion se fait avec :", "Le sulfate de cuivre anhydre", "L'eau de chaux", "Le papier pH", "La flamme"],
+        ["Le sulfate de cuivre anhydre en présence d'eau devient :", "Bleu", "Rouge", "Blanc", "Noir"],
+        ["Le dioxyde de carbone (CO2) trouble :", "L'eau de chaux", "L'eau pure", "L'alcool", "Le sulfate de cuivre"],
+        ["Si la flamme d'un bec Bunsen est jaune et éclairante, la combustion est :", "Incomplète", "Complète", "Exothermique", "Impossible"],
+        ["Pour obtenir une flamme bleue au bec Bunsen, il faut :", "Ouvrir la virole (entrée d'air)", "Fermer la virole", "Baisser le gaz", "Ajouter de l'eau"],
+        ["Un alcane contenant 14 atomes d'hydrogène a pour formule :", "C6H14", "C7H14", "C5H14", "C8H14"],
+        ["Laquelle de ces formules correspond à un hydrocarbure saturé linéaire de 5 carbones ?", "CH3-CH2-CH2-CH2-CH3", "CH3-CH2-CH3", "CH4", "C5H10"],
+        ["Lequel de ces hydrocarbures est le plus lourd (masse molaire la plus grande) ?", "Octane", "Hexane", "Butane", "Méthane"],
+        ["Le pétrole est un mélange :", "D'hydrocarbures", "D'alcools", "D'acides", "De métaux purs"],
+        ["Le goudron et le bitume sont des hydrocarbures :", "Très lourds (solides/visqueux)", "Très légers (gaz)", "Liquides volatils", "Solubles dans l'eau"],
+        ["Lequel n'est PAS un alcane ?", "L'éthylène", "Le propane", "Le méthane", "L'heptane"],
+        ["La formule C3H8 correspond au :", "Propane", "Butane", "Propanol", "Propène"],
+        ["Comment appelle-t-on la transformation du pétrole brut en différents hydrocarbures commerciaux ?", "Le raffinage", "La filtration", "La décantation", "La vaporisation"],
+        ["Les hydrocarbures sont des composés :", "Organiques", "Minéraux", "Métalliques", "Inertes"],
+        ["L'essence utilisée dans les voitures contient principalement des alcanes autour de :", "C8 (Octane)", "C1 (Méthane)", "C20", "C4 (Butane)"],
+        ["La formule semi-développée linéaire du propane est :", "CH3-CH2-CH3", "CH3-CH3-CH3", "CH4-CH2-CH4", "CH3-CH=CH2"],
+        ["Lequel des hydrocarbures suivants est un gaz à 20°C ?", "Éthane", "Octane", "Décane", "Heptane"],
+        ["Le plastique est souvent fabriqué à partir de dérivés :", "D'hydrocarbures (Pétrochimie)", "De bois", "De roche", "De verre"],
+        ["La flamme bleue d'un bec Bunsen indique une combustion :", "Complète", "Incomplète", "Avec un manque de dioxygène", "Produisant du monoxyde de carbone"],
+        ["Lorsqu'on liquéfie le gaz butane pour le mettre en bouteille, on augmente :", "Sa pression", "Sa température", "Son volume", "Le nombre d'atomes"],
+        ["Le monoxyde de carbone est un gaz :", "Incolore, inodore et mortel", "Rouge et malodorant", "Vert et piquant", "Bleu et sucré"],
+        ["La combustion complète d'un alcane nécessite une quantité suffisante de :", "Dioxygène", "Diazote", "Dioxyde de carbone", "Méthane"],
+        ["Quelle est la formule brute du méthane, l'hydrocarbure le plus simple ?", "CH4", "C2H6", "CO2", "H2O"],
+
+        /* PRESSION (50 questions) */
+        ["L'unité légale (SI) de la pression est :", "Le Pascal (Pa)", "Le bar", "L'atmosphère (atm)", "Le Newton (N)"],
+        ["La formule de la pression P en fonction de la force pressante F et la surface S est :", "P = F / S", "P = F × S", "P = S / F", "P = F + S"],
+        ["La force pressante s'exerce de façon :", "Perpendiculaire à la surface", "Parallèle à la surface", "Tangente à la surface", "Oblique"],
+        ["L'unité de la force pressante F est le :", "Newton (N)", "Pascal (Pa)", "Kilogramme (kg)", "Mètre carré (m²)"],
+        ["L'unité de la surface S dans le système international est le :", "Mètre carré (m²)", "Centimètre carré (cm²)", "Litre (L)", "Mètre cube (m³)"],
+        ["1 bar est égal à :", "100 000 Pa", "1 000 Pa", "10 000 Pa", "100 Pa"],
+        ["1 atmosphère (atm) vaut approximativement :", "101 325 Pa", "10 000 Pa", "1 013 Pa", "100 Pa"],
+        ["L'instrument qui mesure la pression atmosphérique est le :", "Baromètre", "Manomètre", "Dynamomètre", "Thermomètre"],
+        ["L'instrument qui mesure la pression d'un gaz enfermé est le :", "Manomètre", "Baromètre", "Hygromètre", "Voltmètre"],
+        ["Si la surface de contact diminue (force constante), la pression :", "Augmente", "Diminue", "Reste la même", "S'annule"],
+        ["Si la force pressante augmente (surface constante), la pression :", "Augmente", "Diminue", "Reste la même", "S'annule"],
+        ["Les raquettes à neige permettent de ne pas s'enfoncer car elles :", "Augmentent la surface de contact", "Diminuent la masse", "Augmentent le poids", "Chauffent la neige"],
+        ["Un couteau coupe mieux si sa lame est fine car :", "La surface est petite, donc la pression est forte", "La surface est grande, la pression est faible", "Le métal est plus lourd", "La force est diminuée"],
+        ["Dans une seringue bouchée, si on pousse le piston, le volume du gaz :", "Diminue et sa pression augmente", "Augmente et sa pression diminue", "Diminue et sa pression diminue", "Reste constant"],
+        ["Un gaz est un fluide :", "Compressible et expansible", "Incompressible", "Toujours toxique", "Avec une forme propre"],
+        ["L'expérience historique de Torricelli utilise un tube rempli de :", "Mercure", "Eau", "Huile", "Alcool"],
+        ["La pression atmosphérique normale correspond à une hauteur de mercure de :", "76 cm", "100 cm", "10 cm", "760 m"],
+        ["Plus on monte en altitude, plus la pression atmosphérique :", "Diminue", "Augmente", "Reste constante", "Devient infinie"],
+        ["Le hectopascal (hPa) est souvent utilisé en météo. 1 hPa = ", "100 Pa", "1000 Pa", "10 Pa", "1 Pa"],
+        ["L'air exerce des forces pressantes sur :", "Toutes les surfaces en contact avec lui", "Seulement le sol", "Seulement les toits", "Les objets légers uniquement"],
+        ["Les hémisphères de Magdebourg collés par le vide illustrent l'effet de :", "La pression atmosphérique", "La gravité lunaire", "La tension superficielle", "La force magnétique"],
+        ["Le vide absolu a une pression de :", "0 Pa", "101325 Pa", "1 Pa", "-1 Pa"],
+        ["Lorsqu'on gonfle un pneu, la quantité d'air à l'intérieur augmente, donc sa pression :", "Augmente", "Diminue", "Reste la même", "Devient négative"],
+        ["Si la pression d'un gaz enfermé est supérieure à la pression atmosphérique, on parle de :", "Surpression", "Dépression", "Vide", "Pression absolue"],
+        ["Si la pression d'un gaz enfermé est inférieure à la pression atmosphérique, on parle de :", "Dépression", "Surpression", "Pression nulle", "Pression équivalente"],
+        ["La pression de l'eau sur les tympans d'un plongeur :", "Augmente avec la profondeur", "Diminue avec la profondeur", "Est constante", "Dépend du type de tympan"],
+        ["Un homme de 80 kg debout sur ses deux pieds exerce sur le sol une pression :", "Moindre que s'il est sur un seul pied", "Plus grande que s'il est sur un seul pied", "Nulle", "Égale à son poids"],
+        ["L'unité millibar (mbar) est égale au :", "hPa", "Pa", "bar", "kPa"],
+        ["Une force de 10 N s'exerce sur 2 m². Quelle est la pression ?", "5 Pa", "20 Pa", "12 Pa", "8 Pa"],
+        ["Une force de 100 N s'exerce sur 0,1 m². Quelle est la pression ?", "1000 Pa", "10 Pa", "100 Pa", "0,001 Pa"],
+        ["Pour exprimer 10 cm² en m², on multiplie par :", "0,001 (10^-3) ou 10^-4 selon la conversion (10cm2 = 0,001m2)", "100", "10", "1 000 000"],
+        ["Un fluide qui prend la forme du récipient qui le contient est :", "Un liquide ou un gaz", "Un solide", "Seulement un liquide", "Seulement un gaz"],
+        ["Le principe d'action de la ventouse repose sur :", "La pression atmosphérique", "L'adhésif chimique", "La gravité", "Le magnétisme"],
+        ["En plongée, la pression augmente d'environ 1 bar tous les :", "10 mètres de profondeur", "1 mètre de profondeur", "100 mètres de profondeur", "50 mètres de profondeur"],
+        ["Lors de l'inspiration, les poumons se dilatent, la pression de l'air à l'intérieur :", "Diminue (créant une dépression)", "Augmente", "Ne change pas", "Devient supérieure à l'air extérieur"],
+        ["Un pneu de vélo gonflé à 3 bars a une pression intérieure :", "Supérieure à la pression atmosphérique", "Inférieure", "Égale", "Nulle"],
+        ["Pour percer une planche avec une punaise, on appuie sur la partie large (tête) car :", "Cela diminue la pression sur le doigt", "Cela augmente la pression sur le doigt", "Cela chauffe la pointe", "La force augmente magiquement"],
+        ["La pression d'un gaz est due aux :", "Chocs de ses molécules sur les parois", "Poids de ses molécules", "Couleurs de ses molécules", "Mouvements des atomes d'oxygène purs"],
+        ["À température constante, pour un gaz enfermé, la loi de Boyle-Mariotte relie :", "Pression et Volume (P.V = constante)", "Pression et Température", "Volume et Masse", "Force et Poids"],
+        ["Si on double le volume d'un gaz sans changer sa température ni sa quantité, sa pression :", "Est divisée par 2", "Est multipliée par 2", "Reste la même", "Devient nulle"],
+        ["Un manomètre différentiel mesure :", "La différence entre la pression du gaz et la pression atmosphérique", "La pression atmosphérique exacte", "La force de gravité", "Le volume du gaz"],
+        ["La pression s'exprime aussi parfois en 'mm de mercure' (mmHg). 760 mmHg =", "1 atm", "1 Pa", "1 bar", "0 Pa"],
+        ["L'air chaud s'élève car il est :", "Moins dense que l'air froid", "Plus lourd que l'air froid", "Plus sous pression", "Chargé en électricité"],
+        ["Le baromètre anéroïde utilise :", "Une capsule métallique vide d'air", "Du mercure liquide", "De l'eau", "Un ressort exposé à l'air libre"],
+        ["Si un fluide est au repos, la force pressante sur une paroi de surface plane est orientée :", "Vers l'extérieur (du fluide vers la paroi)", "Vers l'intérieur", "Parallèlement à la paroi", "Aléatoirement"],
+        ["Une trombe d'eau (cyclone) au centre a une pression :", "Très basse", "Très haute", "Normale", "Égale à l'extérieur"],
+        ["Une altitude de croisière d'un avion (10 000 m), la pression externe est d'environ :", "Un quart de la pression au sol", "Égale à la pression au sol", "Le double", "Le triple"],
+        ["Les cabines d'avion sont :", "Pressurisées", "Dépressurisées", "Vides d'air", "Remplies d'hélium"],
+        ["Le poids total de l'atmosphère terrestre repose sur la surface de la Terre, créant :", "La pression atmosphérique", "Le champ magnétique", "La rotation de la Terre", "Les marées"],
+        ["Si F = 50 N et P = 100 Pa, la surface S est :", "0,5 m²", "2 m²", "5000 m²", "0,02 m²"],
+
+        /* EQUILIBRE D'UN SOLIDE (50 questions) */
+        ["Si un solide est en équilibre sous l'action de 2 forces F1 et F2, alors :", "F1 + F2 = 0 (en vecteurs)", "F1 = F2", "Les droites d'action sont sécantes", "F1 et F2 ont le même sens"],
+        ["Deux forces qui maintiennent un solide en équilibre ont obligatoirement :", "Même droite d'action, sens opposés, même intensité", "Même sens et même intensité", "Des droites parallèles", "Le même point d'application"],
+        ["Le poids (P) d'un objet est une force d'action :", "À distance", "De contact", "Électrique", "Magnétique"],
+        ["Le point d'application du poids d'un solide homogène est son :", "Centre de gravité", "Point de contact avec le sol", "Point le plus haut", "Extrémité droite"],
+        ["La droite d'action du poids est toujours :", "Verticale", "Horizontale", "Perpendiculaire au support", "Orientée vers le haut"],
+        ["Le sens du vecteur Poids est toujours :", "Vers le bas (vers le centre de la Terre)", "Vers le haut", "Vers la droite", "Dépendant de l'inclinaison du support"],
+        ["L'intensité du poids d'un objet se mesure avec :", "Un dynamomètre", "Une balance", "Un baromètre", "Un mètre"],
+        ["La masse d'un objet se mesure avec :", "Une balance", "Un dynamomètre", "Un chronomètre", "Un manomètre"],
+        ["La relation entre le poids P et la masse m est :", "P = m × g", "P = m / g", "P = m + g", "P = g / m"],
+        ["L'unité du poids (et de toute force) est le :", "Newton (N)", "Kilogramme (kg)", "Joule (J)", "Pascal (Pa)"],
+        ["L'unité de la masse dans la relation P=m.g est obligatoirement en :", "Kilogrammes (kg)", "Grammes (g)", "Newtons (N)", "Mètres (m)"],
+        ["L'unité de g (intensité de la pesanteur) est :", "N/kg", "kg/N", "N", "kg"],
+        ["Sur Terre, la valeur moyenne de g est d'environ :", "9,8 N/kg", "1,6 N/kg", "100 N/kg", "0 N/kg"],
+        ["Sur la Lune, le poids d'un astronaute est :", "Plus faible que sur Terre", "Plus fort que sur Terre", "Identique à la Terre", "Nul"],
+        ["Sur la Lune, la MASSE d'un astronaute est :", "Identique à sa masse sur Terre", "Plus faible", "Plus forte", "Nulle"],
+        ["Un livre posé en équilibre sur une table est soumis à son Poids (P) et à :", "La réaction de la table (R)", "La force d'archimède", "La tension", "Le frottement de l'air"],
+        ["Dans le cas du livre posé sur la table horizontale, R et P ont :", "La même droite d'action (verticale)", "Des droites d'actions perpendiculaires", "Des intensités différentes", "Le même sens"],
+        ["Un solide de poids 20 N est suspendu à un ressort en équilibre. La tension T du ressort vaut :", "20 N", "10 N", "0 N", "40 N"],
+        ["La droite d'action de la tension T d'un fil soutenant un pendule en équilibre est :", "Verticale (confondue avec le fil)", "Horizontale", "Sécante avec le fil", "Courbe"],
+        ["Le point d'application de la tension T d'un fil sur une boule suspendue est :", "Le point d'attache du fil sur la boule", "Le centre de la boule", "Le support au plafond", "Le sol"],
+        ["Le point d'application de la réaction R d'une table sur un objet est :", "La surface de contact entre l'objet et la table", "Le centre de gravité de l'objet", "Le centre de la Terre", "Le bord de la table"],
+        ["Si la masse d'un objet est de 500g, son poids sur Terre (g=10 N/kg) est :", "5 N", "5000 N", "50 N", "0,5 N"],
+        ["(Attention aux unités) 2 kg correspondent à un poids d'environ (avec g=10) :", "20 N", "2 N", "200 N", "0,2 N"],
+        ["(Attention aux unités) Un poids de 1 N correspond à une masse de (g=10) :", "100 g (soit 0,1 kg)", "1 kg", "10 g", "1000 g"],
+        ["Deux forces qui s'annulent ont des vecteurs :", "Opposés", "Colinéaires et de même sens", "Orthogonaux", "Parallèles sans être confondus"],
+        ["Un objet qui flotte en équilibre est soumis à son poids et à :", "La poussée d'Archimède", "La tension d'un ressort", "La réaction du sol", "L'attraction lunaire"],
+        ["Un objet de 10 kg posé sur le sol exerce une force de 100 N vers le bas. Le sol exerce :", "100 N vers le haut", "10 N vers le haut", "Aucune force", "100 N vers le bas"],
+        ["Pour représenter une force, on trace un segment fléché. Sa longueur dépend de :", "L'intensité de la force et de l'échelle choisie", "La masse de l'objet", "La couleur du crayon", "L'épaisseur du trait"],
+        ["Si l'échelle est 1 cm pour 5 N, un vecteur représentant un poids de 15 N mesurera :", "3 cm", "15 cm", "75 cm", "1,5 cm"],
+        ["Si l'échelle est 2 cm pour 10 N, un vecteur de 5 cm représente une force de :", "25 N", "10 N", "50 N", "5 N"],
+        ["Le principe des actions réciproques (Newton) implique que si A tire sur B avec une force F, B tire sur A avec :", "Une force opposée de même intensité", "Une force plus faible", "Aucune force", "Une force perpendiculaire"],
+        ["Une force se caractérise par 4 éléments :", "Point d'application, direction, sens, intensité", "Masse, volume, pression, vitesse", "Ligne, flèche, couleur, taille", "Origine, fin, temps, espace"],
+        ["La 'direction' d'une force correspond à :", "Sa droite d'action (ex: verticale, oblique...)", "Sa flèche (vers le haut, le bas)", "Sa valeur en Newton", "Son point de départ"],
+        ["Le 'sens' d'une force indique :", "L'orientation sur la droite d'action (vers le bas, vers la gauche...)", "La droite elle-même", "L'intensité", "Le contact"],
+        ["Un aimant qui attire une bille de fer exerce une force :", "À distance", "De contact", "De frottement", "Nucléaire"],
+        ["L'intensité de la pesanteur 'g' dépend de :", "L'astre et de l'altitude", "La masse de l'objet", "La forme de l'objet", "La couleur de l'objet"],
+        ["Si on s'éloigne du centre de la Terre (en haute montagne), le poids d'un objet :", "Diminue légèrement", "Augmente", "Reste parfaitement identique", "S'annule"],
+        ["Au centre de la Terre, la gravité (donc le poids) théoriquement est :", "Nulle", "Infinie", "Maximal", "La même qu'en surface"],
+        ["Si un anneau est tiré par 2 fils et reste immobile, la tension T1 du premier fil est :", "Opposée à T2 (le second fil)", "Égale à T2 en vecteur", "Plus grande que T2", "Sans relation avec T2"],
+        ["Pour trouver le centre de gravité d'un morceau de carton plat (forme irrégulière), on peut le suspendre par plusieurs points et tracer :", "Les droites verticales (fil à plomb) à chaque suspension", "Des cercles", "Des diagonales", "Les bords"],
+        ["Pour une sphère homogène pleine, le centre de gravité est situé :", "Au centre géométrique de la sphère", "À la surface", "En bas", "En haut"],
+        ["Le fil à plomb permet de matérialiser la direction :", "Verticale", "Horizontale", "Inclinée", "Oblique"],
+        ["L'appareil qui permet de vérifier l'horizontalité est :", "Le niveau à bulle", "Le fil à plomb", "Le dynamomètre", "Le compas"],
+        ["Le Poids est la force d'attraction gravitationnelle exercée par :", "La Terre sur l'objet", "L'objet sur le Soleil", "L'air sur l'objet", "L'eau sur l'objet"],
+        ["Une force capable de déformer un ressort est une force :", "Mécanique (ou élastique)", "Magnétique", "Optique", "Chimique"],
+        ["Si un objet tombe en chute libre (on néglige l'air), est-il en équilibre mécanique ?", "Non, car il n'est soumis qu'à une seule force (son poids)", "Oui, car il tombe droit", "Oui, son poids est compensé par sa vitesse", "Non, car il y a 2 forces dans le même sens"],
+        ["Si on pose un objet sur un plan incliné et qu'il glisse, il n'y a plus équilibre car :", "La somme des forces n'est plus nulle", "Le poids disparaît", "La réaction de la table est verticale", "La masse change"],
+        ["Le frottement statique permet à un objet :", "De rester en équilibre sur un plan incliné", "De tomber plus vite", "De s'envoler", "De changer de masse"],
+        ["L'action du vent sur la voile d'un bateau est une force répartie :", "Sur toute la surface de la voile", "En un seul point", "À distance", "Gravitationnelle"],
+        ["Un dynamomètre possède généralement à l'intérieur :", "Un ressort étalonné", "Une balance à plateaux", "Un gaz sous pression", "Du mercure liquide"]
+    ];
+
+    let quizQuestions = [];
+    let currentQuestionIndex = 0;
+    let score = 0;
+    
+    // Variables du chronomètre
+    let timerInterval;
+    let timeLeft;
+    let currentPhase = 'answer'; // 'answer' (30s) ou 'review' (10s)
+    let selectedOptionIndex = -1;
+
+    // Mélanger un tableau (Algorithme de Fisher-Yates)
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    function startQuiz() {
+        // Sélectionner 20 questions au hasard parmi les 200
+        let tempDb = [...rawData];
+        shuffleArray(tempDb);
+        const selectedRaw = tempDb.slice(0, 20);
+
+        // Formater les données pour le quiz
+        quizQuestions = selectedRaw.map(item => {
+            return {
+                q: item[0],
+                answerText: item[1], // La bonne réponse est toujours à l'index 1 dans rawData
+                options: [item[1], item[2], item[3], item[4]]
+            };
+        });
+
+        score = 0;
+        currentQuestionIndex = 0;
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('result-container').style.display = 'none';
+        document.getElementById('quiz-screen').style.display = 'block';
+        
+        loadQuestion();
+    }
+
+    function restartQuiz() {
+        startQuiz(); // Relance tout le processus pour tirer 20 nouvelles questions
+    }
+
+    function loadQuestion() {
+        selectedOptionIndex = -1;
+        currentPhase = 'answer';
+        
+        document.getElementById('btn-valider').style.display = 'block';
+        document.getElementById('btn-suivant').style.display = 'none';
+        
+        const qData = quizQuestions[currentQuestionIndex];
+        document.getElementById('q-counter').innerText = `Q ${currentQuestionIndex + 1}/20`;
+        document.getElementById('question-text').innerText = qData.q;
+
+        // Mélanger les options
+        let optionsObj = qData.options.map(opt => ({ text: opt, isCorrect: opt === qData.answerText }));
+        shuffleArray(optionsObj);
+
+        let html = '';
+        optionsObj.forEach((opt, idx) => {
+            html += `<button class="option-btn" onclick="selectOption(this, ${idx})" id="opt-${idx}">${opt.text}</button>`;
+        });
+
+        document.getElementById('options-container').innerHTML = html;
+        
+        // Stocker pour la vérification
+        quizQuestions[currentQuestionIndex].shuffledOptions = optionsObj;
+
+        startTimer(30, autoTimeOut); // Lancer le chrono de 30 secondes
+    }
+
+    function selectOption(btnElement, idx) {
+        if (currentPhase !== 'answer') return; // Bloqué pendant la phase de correction
+
+        let buttons = document.querySelectorAll('.option-btn');
+        buttons.forEach(btn => btn.classList.remove('selected'));
+        btnElement.classList.add('selected');
+        selectedOptionIndex = idx;
+    }
+
+    function autoTimeOut() {
+        // Temps de réponse écoulé (30s)
+        selectedOptionIndex = -1; // Rien sélectionné
+        checkAnswer(true); // true = déclenché par le temps
+    }
+
+    function checkAnswer(isTimeOut = false) {
+        if (!isTimeOut && selectedOptionIndex === -1) {
+            alert("Veuillez sélectionner une réponse.");
+            return;
+        }
+
+        clearInterval(timerInterval); // Arrêter le chrono de 30s
+        currentPhase = 'review'; // Passage en phase correction
+
+        const qData = quizQuestions[currentQuestionIndex];
+        const optionsObj = qData.shuffledOptions;
+        
+        let isCorrect = false;
+        if (selectedOptionIndex !== -1 && optionsObj[selectedOptionIndex].isCorrect) {
+            isCorrect = true;
+            score++;
+        }
+
+        // Colorer les boutons
+        let buttons = document.querySelectorAll('.option-btn');
+        buttons.forEach((btn, idx) => {
+            btn.disabled = true; // Désactiver les clics
+            
+            if (optionsObj[idx].isCorrect) {
+                btn.classList.add('correct');
+            } else if (idx === selectedOptionIndex && !isCorrect) {
+                btn.classList.add('incorrect');
+            }
+        });
+
+        document.getElementById('btn-valider').style.display = 'none';
+        document.getElementById('btn-suivant').style.display = 'block';
+
+        startTimer(10, nextQuestion); // Lancer le chrono de 10 secondes pour lire la correction
+    }
+
+    function forceNextQuestion() {
+        if (currentPhase === 'review') {
+            clearInterval(timerInterval);
+            nextQuestion();
+        }
+    }
+
+    function nextQuestion() {
+        currentQuestionIndex++;
+        if (currentQuestionIndex < quizQuestions.length) {
+            loadQuestion();
+        } else {
+            showResult();
+        }
+    }
+
+    function showResult() {
+        clearInterval(timerInterval);
+        document.getElementById('quiz-screen').style.display = 'none';
+        document.getElementById('result-container').style.display = 'block';
+        
+        const finalScoreElem = document.getElementById('final-score');
+        finalScoreElem.innerText = `${score} / 20`;
+        
+        const msgElem = document.getElementById('score-message');
+        const percentage = (score / 20) * 100;
+        
+        if (percentage >= 80) {
+            msgElem.innerText = "Excellent travail ! Les notions sont parfaitement maîtrisées.";
+            msgElem.style.color = "var(--success-color)";
+        }
+        else if (percentage >= 50) {
+            msgElem.innerText = "Bon travail, mais quelques révisions vous aideront à être parfait.";
+            msgElem.style.color = "#ff9800";
+        }
+        else {
+            msgElem.innerText = "Il faut revoir vos cours attentivement. Ne vous découragez pas !";
+            msgElem.style.color = "var(--danger-color)";
+        }
+    }
+
+    // Gestion du chronomètre visuel
+    function startTimer(seconds, callback) {
+        clearInterval(timerInterval);
+        timeLeft = seconds;
+        const totalTime = seconds;
+        
+        const timerBar = document.getElementById('timer-bar');
+        const timeText = document.getElementById('time-text');
+        const nextTimerSpan = document.getElementById('next-timer');
+
+        // Couleurs selon la phase
+        if (currentPhase === 'answer') {
+            timerBar.style.backgroundColor = "var(--timer-color)";
+            timeText.style.color = "var(--timer-color)";
+        } else {
+            timerBar.style.backgroundColor = "#6c757d"; // Gris pour le temps de lecture
+            timeText.style.color = "#6c757d";
+        }
+
+        updateTimerUI(timeLeft, totalTime, timeText, timerBar, nextTimerSpan);
+
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            updateTimerUI(timeLeft, totalTime, timeText, timerBar, nextTimerSpan);
+            
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                callback();
+            }
+        }, 1000);
+    }
+
+    function updateTimerUI(current, total, textElem, barElem, nextSpanElem) {
+        textElem.innerText = current + "s";
+        const percentage = (current / total) * 100;
+        barElem.style.width = percentage + "%";
+        
+        // Alerte visuelle s'il reste moins de 5 secondes en phase de réponse
+        if (currentPhase === 'answer' && current <= 5) {
+            barElem.style.backgroundColor = "var(--danger-color)";
+            textElem.style.color = "var(--danger-color)";
+        }
+
+        // Mettre à jour le bouton "Passer"
+        if (currentPhase === 'review') {
+            nextSpanElem.innerText = current;
+        }
+    }
+</script>
+
+</body>
+</html>
